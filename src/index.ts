@@ -1,18 +1,30 @@
-/**
- * Welcome to Cloudflare Workers! This is your first worker.
- *
- * - Run `npm run dev` in your terminal to start a development server
- * - Open a browser tab at http://localhost:8787/ to see your worker in action
- * - Run `npm run deploy` to publish your worker
- *
- * Bind resources to your worker in `wrangler.jsonc`. After adding bindings, a type definition for the
- * `Env` object can be regenerated with `npm run cf-typegen`.
- *
- * Learn more at https://developers.cloudflare.com/workers/
- */
+import { enviarMensaje } from "./services/telegram";
 
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
-		return new Response("Hello World!");
+		const url = new URL(request.url)
+
+		try {
+			if (request.method === "POST" && url.pathname === '/telegram/send-message') {
+				const body = await request.json<{ chatId: string, message: string }>()
+				if (!body.chatId || !body.message) {
+					return Response.json({ ok: false, message: 'keys: [chatId, message]' }, { status: 400 })
+				}
+				const status = await enviarMensaje(body.chatId, body.message, env.TELEGRAM_BOT_TOKEN);
+
+				if (status == null) {
+					return Response.json({ ok: false }, { status: 400 })
+				}
+
+				return Response.json({ ok: true }, { status: 200 })
+			}
+
+			return new Response("HI!");
+
+		} catch (error) {
+			console.log(error)
+			return new Response("Error");
+		}
+
 	},
 } satisfies ExportedHandler<Env>;
