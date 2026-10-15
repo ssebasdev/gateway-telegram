@@ -1,4 +1,4 @@
-import { enviarMensaje } from "./services/telegram";
+import { enviarDocumento, enviarMensaje } from "./services/telegram";
 
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
@@ -17,6 +17,18 @@ export default {
 				}
 
 				return Response.json({ ok: true }, { status: 200 })
+			}
+
+			if (request.method === "POST" && url.pathname == "/telegram/send-document") {
+				const form = await request.formData();
+				if (!form.has("chatId") || !form.has("document")) {
+					return Response.json({ ok: false, message: 'keys: [chatId, document]' }, { status: 400 })
+				}
+
+				const chatId = form.get("chatId") as string;
+				const document = form.get("document") as File;
+
+				const status = await enviarDocumento(chatId, document, env.TELEGRAM_BOT_TOKEN);
 			}
 
 			return new Response("HI!");
