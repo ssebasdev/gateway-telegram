@@ -29,6 +29,12 @@ export default {
 				const document = form.get("document") as File;
 
 				const status = await enviarDocumento(chatId, document, env.TELEGRAM_BOT_TOKEN);
+
+				if (status == null) {
+					return Response.json({ ok: false }, { status: 400 })
+				}
+
+				return Response.json({ ok: true }, { status: 200 })
 			}
 
 			return new Response("HI!");
