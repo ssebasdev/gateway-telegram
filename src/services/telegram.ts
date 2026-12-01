@@ -1,5 +1,8 @@
-export async function enviarMensaje(chatId: string, mensaje: string, env: string) {
-    const response = await fetch(`https://api.telegram.org/bot${env}/sendMessage`, {
+import { env } from "cloudflare:workers";
+const URL = 'https://api.telegram.org/bot'
+
+export async function enviarMensaje(chatId: string, mensaje: string, mode: 'HTML' | 'MarkdownV2' = 'HTML') {
+    const response = await fetch(`${URL}${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
         method: "POST",
         headers: {
             "content-type": "application/json"
@@ -7,7 +10,7 @@ export async function enviarMensaje(chatId: string, mensaje: string, env: string
         body: JSON.stringify({
             chat_id: chatId,
             text: mensaje,
-            parse_mode: "HTML"
+            parse_mode: mode
         })
     });
 
@@ -17,20 +20,18 @@ export async function enviarMensaje(chatId: string, mensaje: string, env: string
         return null;
     }
 
-    console.log(data);
-
     return data;
 }
 
 
 
-export async function enviarDocumento(chatId: string, document: File, env: string) {
+export async function enviarDocumento(chatId: string, document: File) {
     const formData = new FormData();
     formData.append("chat_id", chatId);
     formData.append("document", document);
     formData.append("disable_notification", "true");
 
-    const response = await fetch(`https://api.telegram.org/bot${env}/sendDocument`, {
+    const response = await fetch(`${URL}${env.TELEGRAM_BOT_TOKEN}/sendDocument`, {
         method: "POST",
         body: formData
     });
@@ -40,8 +41,6 @@ export async function enviarDocumento(chatId: string, document: File, env: strin
     if (!response.ok) {
         return null;
     }
-
-    console.log(data);
 
     return data;
 }

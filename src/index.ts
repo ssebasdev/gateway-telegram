@@ -3,46 +3,67 @@ import { enviarDocumento, enviarMensaje } from "./services/telegram";
 export default {
 	async fetch(request, env, ctx): Promise<Response> {
 		const url = new URL(request.url)
+		const method = request.method.toUpperCase();
+		const pathname = url.pathname.toLowerCase();
+		const { success } = await env.RATE_LIMIT.limit({ key: request.headers.get('x-real-ip') || 'telegram' })
+		if (!success) {
+			return Response.json({ ok: false, message: 'Rate limit exceeded' }, { status: 429 })
+		}
+		if (pathname.includes('/telegram')) {
+			if (method === 'POST') {
+				if (pathname === '/telegram/send-message') {
+					let body: { chatId: string, message: string };
+					try {
+						body = await request.json();
+					} catch (error) {
+						return Response.json({ ok: false, message: 'Invalid JSON body' }, { status: 400 })
+					}
+					const keys = ['chatId', 'message'];
+					if (Object.keys(body).length === 0 || !keys.every(key => body.hasOwnProperty(key))) {
+						return Response.json({ ok: false, message: 'keys: [chatId, message]' }, { status: 400 })
+					}
 
-		try {
-			if (request.method === "POST" && url.pathname === '/telegram/send-message') {
-				const body = await request.json<{ chatId: string, message: string }>()
-				if (!body.chatId || !body.message) {
-					return Response.json({ ok: false, message: 'keys: [chatId, message]' }, { status: 400 })
+					const status = await enviarMensaje(body.chatId, body.message);
+					if (status == null) {
+						return Response.json({ ok: false, message: 'Error sending message' }, { status: 400 })
+					}
+					return Response.json({ ok: true, message: 'Message sent successfully' }, { status: 200 })
 				}
-				const status = await enviarMensaje(body.chatId, body.message, env.TELEGRAM_BOT_TOKEN);
+				if (pathname === '/telegram/send-document') {
+					let form;
+					try {
+						form = await request.formData();
+					} catch (error) {
+						return Response.json({ ok: false, message: 'Error parsing form data' }, { status: 400 })
+					}
 
-				if (status == null) {
-					return Response.json({ ok: false }, { status: 400 })
+					const keys = ['chatId', 'document'];
+					if (!keys.every(key => form.has(key))) {
+						return Response.json({ ok: false, message: 'keys: [chatId, document]' }, { status: 400 })
+					}
+
+					const chatId = form.get("chatId") as string;
+					const document = form.get("document") as File;
+					const types = ['application/pdf']
+
+					if (!types.includes(document.type)) {
+						return Response.json({ ok: false, message: 'Invalid document type. Only PDF is allowed.' }, { status: 400 })
+					}
+
+					if (document.size > 10 * 1024 * 1024) {
+						return Response.json({ ok: false, message: 'Document size exceeds the limit of 10MB.' }, { status: 400 })
+					}
+
+					const status = await enviarDocumento(chatId, document);
+
+					if (status == null) {
+						return Response.json({ ok: false, message: 'Error sending message' }, { status: 400 })
+					}
+					return Response.json({ ok: true, message: 'Message sent successfully' }, { status: 200 })
 				}
-
-				return Response.json({ ok: true }, { status: 200 })
 			}
-
-			if (request.method === "POST" && url.pathname == "/telegram/send-document") {
-				const form = await request.formData();
-				if (!form.has("chatId") || !form.has("document")) {
-					return Response.json({ ok: false, message: 'keys: [chatId, document]' }, { status: 400 })
-				}
-
-				const chatId = form.get("chatId") as string;
-				const document = form.get("document") as File;
-
-				const status = await enviarDocumento(chatId, document, env.TELEGRAM_BOT_TOKEN);
-
-				if (status == null) {
-					return Response.json({ ok: false }, { status: 400 })
-				}
-
-				return Response.json({ ok: true }, { status: 200 })
-			}
-
-			return new Response("HI!");
-
-		} catch (error) {
-			console.log(error)
-			return new Response("Error");
 		}
 
+		return Response.json({ ok: false, message: 'Not Found' }, { status: 404 })
 	},
 } satisfies ExportedHandler<Env>;
